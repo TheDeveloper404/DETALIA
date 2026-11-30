@@ -19,12 +19,13 @@ const posthogKey = requireEnv("POSTHOG_PERSONAL_API_KEY");
 const posthogEnvId = requireEnv("POSTHOG_ENV_ID");
 
 // Dupa /verify, PostHog porneste o sesiune noua (alt session_id/device_id), deci pagina in care
-// ajunge userul se leaga de /verify prin acelasi browser+OS in primele 5 secunde.
+// ajunge userul se leaga de /verify ca prima pagina a unei sesiuni noi, din acelasi browser+OS+oras,
+// in primele 5 secunde.
 const LOGIN_SESSIONS_QUERY = `
   WITH
     v AS (
       SELECT $session_id AS sid, timestamp AS vt, properties.$browser AS br, properties.$os AS os,
-        properties.$geoip_country_code AS country
+        properties.$geoip_city_name AS city, properties.$geoip_country_code AS country
       FROM events
       WHERE event = '$pageview'
         AND timestamp >= now() - INTERVAL ${DAYS} DAY
@@ -33,7 +34,8 @@ const LOGIN_SESSIONS_QUERY = `
     ),
     p AS (
       SELECT $session_id AS sid, timestamp AS t, properties.$browser AS br, properties.$os AS os,
-        properties.$pathname AS path, properties.$current_url AS url
+        properties.$geoip_city_name AS city, properties.$pathname AS path, properties.$current_url AS url,
+        timestamp = min(timestamp) OVER (PARTITION BY $session_id) AS is_first
       FROM events
       WHERE event = '$pageview'
         AND timestamp >= now() - INTERVAL ${DAYS} DAY
@@ -48,7 +50,11 @@ const LOGIN_SESSIONS_QUERY = `
     ) AS app_views
   FROM v
   INNER JOIN p ON p.br = v.br AND p.os = v.os
-  WHERE p.sid = v.sid OR (p.t > v.vt AND p.t <= v.vt + INTERVAL 5 SECOND)
+  WHERE p.sid = v.sid
+    OR (
+      p.is_first AND ifNull(p.city, '') = ifNull(v.city, '')
+      AND p.t > v.vt AND p.t <= v.vt + INTERVAL 5 SECOND
+    )
   GROUP BY v.sid
   LIMIT 10000
 `;
