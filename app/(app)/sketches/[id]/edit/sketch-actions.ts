@@ -24,6 +24,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   NO_ROLE: "Ai nevoie de un rol declarat.",
   ANNOTATION_LIMIT: "Ai deja numărul maxim de adnotări pe acest detaliu. Șterge una ca să adaugi alta.",
   RATE_LIMITED: "Prea multe trimiteri. Așteaptă un moment.",
+  INVALID_THUMBNAIL: "Thumbnail-ul nu a putut fi salvat.",
 };
 
 function parseStrokes(raw: string): unknown {

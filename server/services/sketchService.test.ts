@@ -1150,3 +1150,25 @@ describe("Proiecte — notificarea de publish nu scurge titlul unui detaliu priv
     expect(canAccessProjectDetail).toHaveBeenCalledWith({ projectId: "proj-1", userId: OWNER });
   });
 });
+
+// SEC-N05 (audit 2026-12-01): ownership-ul thumbnail-ului e verificat în service, lângă publishFromDraft —
+// nu doar în action. Un URL al altui user nu ajunge niciodată pe schiță (ar fi șters odată cu ea).
+describe("publish — thumbnail doar din namespace-ul autorului", () => {
+  const own = `https://store1.public.blob.vercel-storage.com/u/${SKETCH_AUTHOR}/sketches/thumb.png`;
+  const foreign = `https://store1.public.blob.vercel-storage.com/u/${OWNER}/details/victim.png`;
+
+  it("respinge un thumbnail al altui user înainte de orice scriere", async () => {
+    vi.mocked(getSketchById).mockResolvedValue(draft() as never);
+    const res = await publish({ sketchId: SID, authorId: SKETCH_AUTHOR, strokes: validStrokes, thumbnailUrl: foreign });
+    expect(res).toEqual({ ok: false, error: "INVALID_THUMBNAIL" });
+    expect(updateStrokes).not.toHaveBeenCalled();
+    expect(publishFromDraft).not.toHaveBeenCalled();
+  });
+
+  it("acceptă thumbnail-ul propriu și îl persistă", async () => {
+    vi.mocked(getSketchById).mockResolvedValue(draft() as never);
+    vi.mocked(publishFromDraft).mockResolvedValue(true as never);
+    expect(await publish({ sketchId: SID, authorId: SKETCH_AUTHOR, thumbnailUrl: own })).toEqual({ ok: true });
+    expect(publishFromDraft).toHaveBeenCalledWith(SID, SKETCH_AUTHOR, expect.objectContaining({ thumbnailUrl: own }));
+  });
+});

@@ -6,6 +6,7 @@
 
 import { cache } from "react";
 
+import { isUsersBlobUrl } from "@/lib/blob-url";
 import { deleteBlobs } from "@/lib/storage";
 import { isUuid } from "@/server/domain/ids";
 import {
@@ -63,7 +64,9 @@ type SketchError =
   | "SKETCH_LOCKED"
   // Adnotare folosită ca fundal de schița altcuiva — la fel ca SKETCH_LOCKED, dar mesaj distinct
   // (adnotarea n-are „nume de autor" de retras, spre deosebire de o schiță normală).
-  | "ANNOTATION_LOCKED";
+  | "ANNOTATION_LOCKED"
+  // thumbnailUrl-ul primit nu e în namespace-ul autorului (SEC-N05) — nu se persistă.
+  | "INVALID_THUMBNAIL";
 
 export type SketchResult<T = undefined> =
   | (T extends undefined ? { ok: true } : { ok: true; value: T })
@@ -174,6 +177,12 @@ export async function publish(input: {
   if (!sketch) return { ok: false, error: "SKETCH_NOT_FOUND" };
   if (sketch.authorId !== input.authorId) return { ok: false, error: "FORBIDDEN" };
   if (sketch.status !== SKETCH_STATUS.DRAFT) return { ok: false, error: "INVALID_STATE" };
+  // SEC-N05 (audit 2026-12-01): ownership-ul thumbnail-ului se verifică AICI, lângă sink-ul
+  // publishFromDraft — nu doar în action. Un URL al altui user persistat pe schiță ar fi șters
+  // împreună cu ea (clasa SEC-N01). Action-ul trimite deja un thumbnail reprocesat în namespace-ul lui.
+  if (input.thumbnailUrl && !isUsersBlobUrl(input.thumbnailUrl, input.authorId)) {
+    return { ok: false, error: "INVALID_THUMBNAIL" };
+  }
 
   let note: string | null | undefined;
   if (input.note !== undefined) {

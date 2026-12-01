@@ -1,4 +1,6 @@
 {
+  "blobFilesRepo.ts::getBlobFileReferences": true,
+  "blobFilesRepo.ts::getBlobFile": true,
   "detailsRepo.ts::hasAnyCategory": true,
   "detailsRepo.ts::updateDetailRow": true,
   "detailsRepo.ts::listDetailDraftsByAuthor": true,
@@ -12,5 +14,9 @@
   "detailsRepo.ts::releaseDetailToCommunity": true,
   "detailsRepo.ts::anonymizeDetailAuthor": true,
   "detailsRepo.ts::deleteDetailCascade": true,
-  "detailsRepo.ts::feedFilterConditions": true
+  "detailsRepo.ts::feedFilterConditions": true,
+  "digestRepo.ts::countValidationsOnOwnDetails": true,
+  "materialOffersRepo.ts::listMaterialOffersReceivedByAuthor": true,
+  "materialOffersRepo.ts::listWithDetailTitleAndFileCount": true,
+  "sketchesRepo.ts::selectSketchesWithAuthor": true
 }
