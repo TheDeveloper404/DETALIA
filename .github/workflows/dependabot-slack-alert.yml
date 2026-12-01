@@ -17,7 +17,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # GITHUB_TOKEN nu are voie la endpoint-ul Dependabot Alerts indiferent de
       # `permissions: security-events: read` din workflow (403 Resource not accessible by
