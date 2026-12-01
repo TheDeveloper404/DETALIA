@@ -9,8 +9,19 @@
 // titlul/imaginea unui detaliu privat prin feed/profil/rail-uri. Testul de regresie existent
 // (server/repos/project-visibility.test.ts) acoperă căile de AZI; asta prinde căile NOI, mecanic.
 
-// Fișiere unde apare riscul (enumerarea din CLAUDE.md): listări/agregări peste `details`.
-export const RISKY_FILES = ["detailsRepo.ts", "profileRepo.ts", "usersRepo.ts"];
+// Fișiere verificate: ORICE repo care importă tabela `details` din `@/db/schema` (audit 2026-12-01,
+// SEC-N06: lista fixă de 3 fișiere rămăsese în urmă — alte 7 repo-uri citeau `details` nevăzute de CI).
+// Derivat din import, nu enumerat de mână, ca un repo nou să intre automat sub gardă.
+const SCHEMA_IMPORT_RE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']@\/db\/schema["']/g;
+
+/** true dacă fișierul importă (nu doar ca tip) tabela `details` din `@/db/schema`. */
+export function importsDetailsTable(source) {
+  for (const match of source.matchAll(SCHEMA_IMPORT_RE)) {
+    const names = match[1].split(",").map((part) => part.trim().split(/\s+as\s+/)[0]);
+    if (names.includes("details")) return true;
+  }
+  return false;
+}
 
 // Sink: orice referință la tabela `details` (import direct din db/schema) în corpul funcției — Drizzle
 // query builder (`.from(details)`, `.innerJoin(details, ...)`) sau `sql\`...${details}...\`` raw.

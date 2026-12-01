@@ -10,10 +10,10 @@
 //
 // Rulat în CI (npm run check:visibility) — mirror-uiește exact scripts/check-blob-write-guard.mjs.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findViolations, RISKY_FILES } from "./visibility-guard-check.lib.mjs";
+import { findViolations, importsDetailsTable } from "./visibility-guard-check.lib.mjs";
 
 const REPOS_DIR = join(process.cwd(), "server", "repos");
 const BASELINE_PATH = join(process.cwd(), "scripts", "visibility-guard-baseline.json");
@@ -25,9 +25,15 @@ function checkFile(filePath) {
 
 const current = {};
 
-for (const file of RISKY_FILES) {
+const checkedFiles = readdirSync(REPOS_DIR).filter(
+  (f) =>
+    f.endsWith(".ts") &&
+    !f.endsWith(".test.ts") &&
+    importsDetailsTable(readFileSync(join(REPOS_DIR, f), "utf8")),
+);
+
+for (const file of checkedFiles) {
   const filePath = join(REPOS_DIR, file);
-  if (!existsSync(filePath)) continue;
   const violations = checkFile(filePath);
   for (const v of violations) {
     current[`${file}::${v.functionName}`] = { ...v, file };
@@ -69,7 +75,7 @@ if (newViolations.length > 0) {
 }
 
 console.log(
-  `OK — ${RISKY_FILES.length} fișiere din server/repos verificate, nicio funcție NOUĂ care citește ` +
+  `OK — ${checkedFiles.length} fișiere din server/repos verificate (toate care importă "details"), nicio funcție NOUĂ care citește ` +
     `"details" fără gardă de vizibilitate (${Object.keys(baseline).length} instanțe pre-existente în ` +
     `baseline, verificate manual — vezi visibility-guard-baseline.json).`,
 );

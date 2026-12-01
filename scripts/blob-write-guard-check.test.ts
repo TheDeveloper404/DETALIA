@@ -118,4 +118,18 @@ describe("findViolations — gardă write-path Blob fără verificare de ownersh
     expect(violations).toHaveLength(2);
     expect(violations.map((v) => v.functionName)).toEqual(["updateDetail", "publishDetailDraft"]);
   });
+
+  it("prinde publishFromDraft (thumbnail schiță) fără gardă în service — SEC-N05", () => {
+    const source = `
+      export async function publish(input: { authorId: string; thumbnailUrl?: string | null }) {
+        await publishFromDraft(input.sketchId, input.authorId, { thumbnailUrl: input.thumbnailUrl ?? null });
+      }
+      export async function publishGuarded(input: { authorId: string; thumbnailUrl?: string | null }) {
+        if (input.thumbnailUrl && !isUsersBlobUrl(input.thumbnailUrl, input.authorId)) return;
+        await publishFromDraft(input.sketchId, input.authorId, { thumbnailUrl: input.thumbnailUrl ?? null });
+      }
+    `;
+    expect(findViolations(source).map((v) => [v.functionName, v.sink])).toEqual([["publish", "publishFromDraft"]]);
+  });
 });
+

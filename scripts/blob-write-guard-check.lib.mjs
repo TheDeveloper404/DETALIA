@@ -21,6 +21,8 @@ const SINK_NAMES = [
   // la client) — exact aceeași categorie ca replaceDetailResources; lipsea, iar garda mecanică nu a
   // prins recidiva SEC-N01 în „Oferă materiale".
   "insertComment",
+  "publishFromDraft", // SEC-N05 (audit 2026-12-01): persistă thumbnailUrl-ul schiței (URL de la client).
+  // Verificarea de ownership stătea doar în action-ul care apela service-ul, deci garda nu o vedea.
   "updateUserImage",
   "updateUserCoverImage",
 ];
