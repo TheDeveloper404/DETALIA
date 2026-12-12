@@ -8,6 +8,11 @@ on:
     # Luni 09:00 ora României (EEST, UTC+3) — 08:00 local iarna (EET), cron nu ține cont de DST.
     - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Trimite doar un mesaj de test pe Slack"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,21 +22,37 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # GITHUB_TOKEN nu are voie la endpoint-ul Dependabot Alerts indiferent de
       # `permissions: security-events: read` din workflow (403 Resource not accessible by
       # integration, confirmat empiric 2026-08-19) — API-ul cere strict un PAT cu scope
       # "Dependabot alerts". DEPENDABOT_PAT = tokenul `gh` al owner-ului (din 14.11.2026, nu expira).
+      - name: Slack test message
+        if: ${{ inputs.test }}
+        env:
+          # Slack app DETALIA: bot token + channel id (#detalia-vulnerabilitati-dependinte), not a webhook.
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: C0CGLC5NM71
+          REPO: ${{ github.repository }}
+        run: |
+          curl -sf -X POST -H "Authorization: Bearer $SLACK_BOT_TOKEN" -H 'Content-type: application/json; charset=utf-8' \
+            --data "$(jq -n --arg repo "$REPO" --arg c "$SLACK_CHANNEL" '{channel: $c, text: (":white_check_mark: Test alerta Dependabot: " + $repo)}')" \
+            https://slack.com/api/chat.postMessage | jq -e '.ok' > /dev/null
+
       - name: Fetch open Dependabot alerts
+        if: ${{ !inputs.test }}
         env:
           GH_TOKEN: ${{ secrets.DEPENDABOT_PAT }}
         run: |
           gh api "repos/${{ github.repository }}/dependabot/alerts?state=open&per_page=100" > /tmp/alerts.json
 
       - name: Notify Slack for new alerts and update state
+        if: ${{ !inputs.test }}
         env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          # Slack app DETALIA: bot token + channel id (#detalia-vulnerabilitati-dependinte), not a webhook.
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: C0CGLC5NM71
           REPO: ${{ github.repository }}
         run: |
           # State lives on its own branch: `main` is protected (PR + required checks), so the bot
@@ -81,7 +102,10 @@ jobs:
                 ]
               }')
 
-            curl -sf -X POST -H 'Content-type: application/json' --data "$PAYLOAD" "$SLACK_WEBHOOK_URL"
+            # chat.postMessage answers HTTP 200 even on error, so check `ok`.
+            curl -sf -X POST -H "Authorization: Bearer $SLACK_BOT_TOKEN" -H 'Content-type: application/json; charset=utf-8' \
+              --data "$(echo "$PAYLOAD" | jq --arg c "$SLACK_CHANNEL" '. + {channel: $c}')" \
+              https://slack.com/api/chat.postMessage | jq -e '.ok' > /dev/null
           done
 
           # State = all currently open alert numbers, so fixed/dismissed alerts drop off on their own.
