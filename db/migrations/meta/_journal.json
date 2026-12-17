@@ -225,6 +225,13 @@
       "when": 1795011880556,
       "tag": "0031_hesitant_madrox",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797527396484,
+      "tag": "0032_good_abomination",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "comment_likes" ADD COLUMN "hidden_after_release" boolean DEFAULT false NOT NULL;

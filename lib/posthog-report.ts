@@ -8,6 +8,8 @@
 // Fire-and-forget intenționat (best-effort): NU garantăm livrare dacă platforma îngheață funcția imediat
 // după răspuns (fără `waitUntil`) — acceptabil pt evenimente de audit/erori non-critice; Vercel Runtime
 // Logs (console.log/console.error, deja emise de apelanți) rămân sursa de adevăr dacă evenimentul se pierde.
+import { safeErrorMessage } from "@/lib/safe-error";
+
 const POSTHOG_INGEST_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.i.posthog.com";
 
 // Exportat (2026-08-18) — reutilizat de `lib/posthog-server.ts` (`captureServerEvent`), ca evenimentele
@@ -42,20 +44,17 @@ export function reportServerEvent(event: string, properties: Record<string, unkn
 // ARCHITECTURE.md din posthog-js. Fără stacktrace (nu avem acces la el din acest fetch brut, spre
 // deosebire de SDK-ul complet) — degradare asumată față de Sentry, acceptabilă la scara actuală.
 export function reportServerException(error: unknown, tags: Record<string, unknown> = {}): void {
-  // Cauza reală a erorilor-wrapper (ex. Drizzle: `message` = doar "Failed query: ...") stă pe `.cause`.
+  // Cauza reală a erorilor-wrapper (ex. Drizzle: `message` = "Failed query: ...") stă pe `.cause`.
   // O trimitem ca proprietate separată (`cause`), NU concatenată în `value` — value intră în fingerprint
   // și ar sparge gruparea issue-urilor în PostHog la fiecare cauză diferită.
+  // Fără parametrii SQL (`safeErrorMessage`): mesajul Drizzle îi include, iar ei pot fi email/text de user.
   const cause =
-    error instanceof Error && error.cause !== undefined
-      ? error.cause instanceof Error
-        ? error.cause.message
-        : String(error.cause)
-      : undefined;
+    error instanceof Error && error.cause !== undefined ? safeErrorMessage(error.cause) : undefined;
   reportServerEvent("$exception", {
     $exception_list: [
       {
         type: error instanceof Error ? error.name : "Error",
-        value: error instanceof Error ? error.message : String(error),
+        value: safeErrorMessage(error),
         mechanism: { handled: true, synthetic: false },
       },
     ],

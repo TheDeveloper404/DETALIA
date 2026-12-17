@@ -4,14 +4,8 @@
 // Fără token în env (dev local fără Blob) → fallback pe forma generală, ca fluxurile să meargă neschimbate.
 // Fișier SERVER-ONLY (citește un secret din env) — nu-l importa în componente client.
 
+import { ownPublicBlobHost } from "@/lib/blob-store-host";
 import { BLOB_URL_RE } from "@/lib/upload-limits";
-
-// Extras o singură dată la load. `null` = token absent/malformat → nu putem pinui store-ul.
-const OWN_STORE_ID = (() => {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  const m = token?.match(/^vercel_blob_rw_([A-Za-z0-9]+)_/);
-  return m ? m[1].toLowerCase() : null;
-})();
 
 // URL de imagine acceptat la persistare: store Vercel Blob public ȘI (când știm store-ul) exact al nostru.
 export function isOwnBlobUrl(url: string): boolean {
@@ -34,11 +28,8 @@ export function isOwnBlobUrl(url: string): boolean {
           `${privateId.replace(/^store_/, "").toLowerCase()}.private.blob.vercel-storage.com`
       );
     }
-    const publicId = OWN_STORE_ID ?? process.env.BLOB_STORE_ID;
-    return publicId
-      ? parsed.hostname ===
-          `${publicId.replace(/^store_/, "").toLowerCase()}.public.blob.vercel-storage.com`
-      : true;
+    const publicHost = ownPublicBlobHost();
+    return publicHost ? parsed.hostname === publicHost : true;
   } catch {
     return false;
   }

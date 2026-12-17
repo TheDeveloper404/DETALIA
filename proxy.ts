@@ -20,6 +20,7 @@ import { getValidAdminPendingSession, getValidAdminSessionEmail } from "@/server
 import { getSettingsRow } from "@/server/repos/settingsRepo";
 import { getUserGateInfo, touchLastSeen } from "@/server/repos/usersRepo";
 import { isPublicPath } from "@/lib/public-paths";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 // Rutele de cron invocate de Vercel (fără sesiune de user) — autorizare reală prin CRON_SECRET, în
 // handler. EXACTE (nu un prefix larg gen "/api/cron"), ca o rută cron nouă să NU devină public/scutită de
@@ -220,7 +221,7 @@ export default async function proxy(req: NextRequest) {
       try {
         await touchLastSeen(userId);
       } catch (err) {
-        console.error("touchLastSeen a esuat:", err instanceof Error ? err.message : String(err));
+        console.error("touchLastSeen a esuat:", safeErrorMessage(err));
       }
     }
 

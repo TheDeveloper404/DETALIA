@@ -229,6 +229,7 @@ Pot exista mai multe partajări ale aceleiași planșe — fără unique pe `(pr
 |---|---|---|
 | `user_id` | uuid FK→users.id | cascade; parte din PK compus |
 | `comment_id` | uuid FK→comments.id | cascade; **index**; parte din PK compus |
+| `hidden_after_release` | boolean | default false; votul altui membru decât autorul, ascuns la „Scoate în comunitate” |
 | `created_at` | timestamptz | |
 
 PK compus `(user_id, comment_id)` → un user nu poate da like de două ori aceluiași comentariu.

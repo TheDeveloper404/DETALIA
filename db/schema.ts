@@ -589,6 +589,9 @@ export const commentLikes = pgTable(
     // UP = apreciere (fostul „like"), DOWN = dezaprobare pe comentariu (2026-08-20). Default UP la
     // adăugare → rândurile existente (toate erau like-uri) rămân corecte fără backfill separat.
     direction: commentVoteDirection().notNull().default("UP"),
+    // La „Scoate în comunitate", voturile ALTOR membri decât autorul detaliului (nume + rol în lista
+    // „cine a apreciat") nu devin publice — ca `comments.hiddenAfterRelease`. Un vot nou îl resetează.
+    hiddenAfterRelease: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -66,6 +66,7 @@ import {
   getProjectAccess,
   isDetailAuthorRemovedFromProject,
 } from "@/server/services/projectService";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 // SEC-N01: o resursă (IMAGE/PDF/CAD) al cărei URL e din STORE-UL nostru de Blob dar nu aparține
 // userului curent ar permite unui atacator să atașeze URL-ul altui user pe propriul detaliu — la
@@ -626,7 +627,7 @@ export async function deleteDetail(input: {
       "[detailService] deleteMaterialOffersForDetail eșuat la anonimizare (non-fatal)",
       {
         detailId: input.detailId,
-        err: err instanceof Error ? err.message : String(err),
+        err: safeErrorMessage(err),
       },
     );
   }

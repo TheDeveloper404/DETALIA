@@ -55,6 +55,7 @@ import {
   updateProjectName,
 } from "@/server/repos/projectsRepo";
 import { getUserWithRole } from "@/server/repos/usersRepo";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 // SEC-010 (audit securitate 2026-08-11): plafoane anti-abuz — tunabile din env (niciodată hardcodate),
 // generoase pentru uz real (comunitate mică), dar opresc flood-ul/costul nelimitat de storage.
@@ -324,7 +325,7 @@ export async function reassignOrDeleteOwnedProjectsOnAccountDeletion(userId: str
     } catch (err) {
       audit(
         "project_reassignment_failed_on_account_deletion",
-        { projectId, ownerId: userId, message: err instanceof Error ? err.message : String(err) },
+        { projectId, ownerId: userId, message: safeErrorMessage(err) },
         "error",
       );
     }

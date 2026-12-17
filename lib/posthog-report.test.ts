@@ -1,6 +1,7 @@
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { reportServerEvent } from "@/lib/posthog-report";
+import { reportServerEvent, reportServerException } from "@/lib/posthog-report";
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -33,5 +34,20 @@ describe("reportServerEvent", () => {
     const body = JSON.parse(init.body);
     expect(body.event).toBe("test_event");
     expect(body.properties.foo).toBe("bar");
+  });
+
+  it("reportServerException nu trimite parametrii SQL ai unei erori Drizzle", () => {
+    process.env.VERCEL_ENV = "production";
+    const err = new DrizzleQueryError(
+      'select "id" from "users" where "email" = $1',
+      ["ana@example.com"],
+      new Error("connection timeout"),
+    );
+    reportServerException(err);
+    const [, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(init.body).not.toContain("ana@example.com");
+    const body = JSON.parse(init.body);
+    expect(body.properties.$exception_list[0].value).toContain("Failed query");
+    expect(body.properties.cause).toBe("connection timeout");
   });
 });

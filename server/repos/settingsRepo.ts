@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { platformSettings } from "@/db/schema";
 import { reportServerException } from "@/lib/posthog-report";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 export type PlatformSettingsRow = typeof platformSettings.$inferSelect;
 
@@ -23,10 +24,10 @@ export async function getSettingsRow(): Promise<PlatformSettingsRow | null> {
     // `err.message` la erorile Drizzle e doar wrapper-ul ("Failed query: ...") — cauza reală
     // (ex. connection refused, too many clients) stă pe `.cause`, altfel nu se poate diagnostica
     // recurența intermitentă din producție (apărută în zile diferite, fără pattern clar din log).
-    const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : undefined;
+    const cause = err instanceof Error && err.cause !== undefined ? safeErrorMessage(err.cause) : undefined;
     console.error(
       "platform_settings: citire eșuată (drift de schemă / outage?) — cad pe default:",
-      err instanceof Error ? err.message : String(err),
+      safeErrorMessage(err),
       cause ? `cause: ${cause}` : "",
     );
     reportServerException(err, { area: "platform_settings" });
