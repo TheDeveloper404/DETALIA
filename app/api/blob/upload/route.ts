@@ -21,6 +21,7 @@ import {
   MAX_IMAGE_BYTES,
   MAX_MATERIAL_BYTES,
 } from "@/lib/upload-limits";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 // "kind" vine din clientPayload (setat de client în uploadFileToBlob) — alege allowlist-ul de
 // tip/mărime pe server. Default "image" dacă lipsește/e necunoscut (fail-safe, cel mai restrictiv).
@@ -153,7 +154,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const rateLimited = err instanceof Error && err.message === "RATE_LIMITED";
     if (!unauthorized && !rateLimited) {
       // Motivul real (eroare SDK/config Blob — NU PII) → vizibil în Vercel Logs ca să diagnosticăm 400-ul.
-      console.error("blob upload route 400:", err instanceof Error ? err.message : String(err));
+      console.error("blob upload route 400:", safeErrorMessage(err));
     }
     if (rateLimited) {
       return NextResponse.json(

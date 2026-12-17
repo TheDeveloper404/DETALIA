@@ -11,9 +11,11 @@ import type { TargetType } from "@/server/domain/validation";
 // comentariului). Rămân SEPARATE (nu netate up-down), consecvent cu Aprob/Dezaprob pe validări — vezi
 // nota din validation-panel.tsx: greutatea unui vot o judecă cititorul din cine a votat, nu un scor unic.
 const upvoteCount = sql<number>`(select count(*)::int from ${commentLikes}
-   where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.direction} = 'UP')`;
+   where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.direction} = 'UP'
+     and not ${commentLikes.hiddenAfterRelease})`;
 const downvoteCount = sql<number>`(select count(*)::int from ${commentLikes}
-   where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.direction} = 'DOWN')`;
+   where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.direction} = 'DOWN'
+     and not ${commentLikes.hiddenAfterRelease})`;
 
 // Lista celor care au apreciat (nume + rol + verificare), cei mai recenți primii — pentru popup-ul
 // „vezi cine a apreciat". DOAR up-votes (dezaprobarea pe comentariu rămâne fără listă „cine", ca să nu
@@ -34,6 +36,7 @@ const commentLikers = sql<
     join ${users} on ${users.id} = ${commentLikes.userId}
     left join ${roles} on ${roles.userId} = ${commentLikes.userId}
     where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.direction} = 'UP'
+      and not ${commentLikes.hiddenAfterRelease}
     order by ${commentLikes.createdAt} desc
   ) sub
 )`;
@@ -100,7 +103,8 @@ export async function getThreadCommentForTarget(
 export async function listCommentsForTarget(targetType: TargetType, targetId: string, currentUserId?: string) {
   const myVote = currentUserId
     ? sql<"UP" | "DOWN" | null>`(select ${commentLikes.direction} from ${commentLikes}
-        where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.userId} = ${currentUserId} limit 1)`
+        where ${commentLikes.commentId} = ${comments.id} and ${commentLikes.userId} = ${currentUserId}
+          and not ${commentLikes.hiddenAfterRelease} limit 1)`
     : sql<null>`null`;
 
   // Self-join pt eticheta „↳ către <Nume>": comentariul-țintă concret + autorul lui. Alias, nu subquery
@@ -209,7 +213,13 @@ export async function toggleCommentLike(
   const [existing] = await db
     .select({ direction: commentLikes.direction })
     .from(commentLikes)
-    .where(and(eq(commentLikes.commentId, commentId), eq(commentLikes.userId, userId)))
+    .where(
+      and(
+        eq(commentLikes.commentId, commentId),
+        eq(commentLikes.userId, userId),
+        eq(commentLikes.hiddenAfterRelease, false),
+      ),
+    )
     .limit(1);
 
   if (existing?.direction === direction) {
@@ -222,6 +232,10 @@ export async function toggleCommentLike(
   await db
     .insert(commentLikes)
     .values({ commentId, userId, direction })
-    .onConflictDoUpdate({ target: [commentLikes.userId, commentLikes.commentId], set: { direction } });
+    // Un vot ascuns la release e invizibil pentru user: votul nou îl înlocuiește și devine public.
+    .onConflictDoUpdate({
+      target: [commentLikes.userId, commentLikes.commentId],
+      set: { direction, hiddenAfterRelease: false },
+    });
   return direction;
 }

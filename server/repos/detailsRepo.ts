@@ -6,6 +6,7 @@ import {
   categories,
   categoryFollows,
   userFollows,
+  commentLikes,
   comments,
   detailCategories,
   detailResources,
@@ -473,6 +474,22 @@ export async function releaseDetailToCommunity(
         and(
           ne(validations.userId, detailAuthorId),
           onThisDetailOrItsSketches(validations.targetType, validations.targetId),
+        ),
+      ),
+    // Voturile altor membri pe comentariile care rămân publice (ale autorului) ar expune numele lor.
+    db
+      .update(commentLikes)
+      .set({ hiddenAfterRelease: true })
+      .where(
+        and(
+          ne(commentLikes.userId, detailAuthorId),
+          inArray(
+            commentLikes.commentId,
+            db
+              .select({ id: comments.id })
+              .from(comments)
+              .where(onThisDetailOrItsSketches(comments.targetType, comments.targetId)),
+          ),
         ),
       ),
   ]);

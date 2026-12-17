@@ -11,9 +11,16 @@ import { canUseBlobUrls, deleteStagingBlobs } from "@/server/services/blobFileSe
 import { type DetailResourceInput, isValidResourceType } from "@/server/domain/detail";
 import { publishDetailDraft, saveDetailDraft, updateDetail } from "@/server/services/detailService";
 import { parseAnnotationStrokes } from "@/lib/annotation-form";
+import { reprocessNewImageResources } from "@/server/services/resourceImageService";
 import { createAnnotation, deleteSketch, updateAnnotation } from "@/server/services/sketchService";
 
-export type EditDetailState = { error: string | null; imageUrl?: string; sourceImageUrl?: string };
+export type EditDetailState = {
+  error: string | null;
+  imageUrl?: string;
+  sourceImageUrl?: string;
+  // Ciorna rămâne deschisă după salvare: clientul înlocuiește URL-urile de staging ale resurselor IMAGE.
+  resourceUrls?: Record<string, string>;
+};
 
 // Resursele vin ca JSON dintr-un câmp ascuns (repeater pe client). Parsare defensivă — identică
 // cu cea din fluxul de creare.
@@ -103,6 +110,11 @@ export async function updateDetailAction(
     if (!processed.ok) return { error: ERROR_MESSAGES.INVALID_TYPE };
     finalImageUrl = processed.url;
   }
+  const cleanResources = await reprocessNewImageResources(resources, userId);
+  if (!cleanResources.ok) {
+    if (imageChanged) await deleteBlobs([finalImageUrl]);
+    return { error: ERROR_MESSAGES.INVALID_RESOURCE };
+  }
 
   const result = await updateDetail({
     detailId,
@@ -117,15 +129,17 @@ export async function updateDetailAction(
     seismicTc,
     snowLoad,
     windLoad,
-    resources,
+    resources: cleanResources.resources,
   });
 
   if (!result.ok) {
-    if (imageChanged) await deleteBlobs([finalImageUrl]);
+    const created = [...(imageChanged ? [finalImageUrl] : []), ...cleanResources.created];
+    if (created.length) await deleteBlobs(created);
     return { error: ERROR_MESSAGES[result.error] ?? "Ceva n-a mers. Încearcă din nou." };
   }
 
-  if (imageChanged) await deleteStagingBlobs([imageUrl], userId);
+  const staging = [...(imageChanged ? [imageUrl] : []), ...cleanResources.staging];
+  if (staging.length) await deleteStagingBlobs(staging, userId);
 
   // Imaginea s-a schimbat → curăță blob-ul vechi (best-effort, după commit-ul DB).
   if (result.oldImageUrl) {
@@ -236,17 +250,43 @@ export async function saveDraftDetailAction(
   const image = await resolveDraftImageUrl(formData, userId);
   if (!image.ok) return { error: image.error };
 
-  const result = await saveDetailDraft({ ...fields, authorId: userId, imageUrl: image.imageUrl });
-  if (!result.ok) {
+  const cleanResources = await reprocessNewImageResources(fields.resources, userId);
+  if (!cleanResources.ok) {
     if (image.sourceImageUrl) await deleteBlobs([image.imageUrl]);
+    return { error: ERROR_MESSAGES.INVALID_RESOURCE };
+  }
+
+  const result = await saveDetailDraft({
+    ...fields,
+    resources: cleanResources.resources,
+    authorId: userId,
+    imageUrl: image.imageUrl,
+  });
+  if (!result.ok) {
+    const created = [
+      ...(image.sourceImageUrl && image.imageUrl ? [image.imageUrl] : []),
+      ...cleanResources.created,
+    ];
+    if (created.length) await deleteBlobs(created);
     return { error: ERROR_MESSAGES[result.error] ?? "Ceva n-a mers. Încearcă din nou." };
   }
-  if (image.sourceImageUrl) await deleteStagingBlobs([image.sourceImageUrl], userId);
+  const staging = [
+    ...(image.sourceImageUrl ? [image.sourceImageUrl] : []),
+    ...cleanResources.staging,
+  ];
+  if (staging.length) await deleteStagingBlobs(staging, userId);
 
   revalidatePath(`/details/${fields.detailId}/edit`);
-  return image.sourceImageUrl
-    ? { error: null, imageUrl: image.imageUrl!, sourceImageUrl: image.sourceImageUrl }
-    : { error: null };
+  const resourceUrls = cleanResources.staging.length
+    ? Object.fromEntries(cleanResources.staging.map((url, i) => [url, cleanResources.created[i]]))
+    : undefined;
+  return {
+    error: null,
+    ...(image.sourceImageUrl
+      ? { imageUrl: image.imageUrl!, sourceImageUrl: image.sourceImageUrl }
+      : {}),
+    ...(resourceUrls ? { resourceUrls } : {}),
+  };
 }
 
 // Publică o ciornă (DRAFT → PUBLISHED) — validare STRICTĂ (imagine + categorie obligatorii).
@@ -266,16 +306,31 @@ export async function publishDraftDetailAction(
   if (!image.ok) return { error: image.error };
   if (!image.imageUrl) return { error: ERROR_MESSAGES.IMAGE_REQUIRED };
 
+  const cleanResources = await reprocessNewImageResources(fields.resources, userId);
+  if (!cleanResources.ok) {
+    if (image.sourceImageUrl) await deleteBlobs([image.imageUrl]);
+    return { error: ERROR_MESSAGES.INVALID_RESOURCE };
+  }
+
   const result = await publishDetailDraft({
     ...fields,
+    resources: cleanResources.resources,
     authorId: userId,
     imageUrl: image.imageUrl,
   });
   if (!result.ok) {
-    if (image.sourceImageUrl) await deleteBlobs([image.imageUrl]);
+    const created = [
+      ...(image.sourceImageUrl && image.imageUrl ? [image.imageUrl] : []),
+      ...cleanResources.created,
+    ];
+    if (created.length) await deleteBlobs(created);
     return { error: ERROR_MESSAGES[result.error] ?? "Ceva n-a mers. Încearcă din nou." };
   }
-  if (image.sourceImageUrl) await deleteStagingBlobs([image.sourceImageUrl], userId);
+  const staging = [
+    ...(image.sourceImageUrl ? [image.sourceImageUrl] : []),
+    ...cleanResources.staging,
+  ];
+  if (staging.length) await deleteStagingBlobs(staging, userId);
 
   revalidatePath("/feed");
   redirect(`/details/${fields.detailId}`);

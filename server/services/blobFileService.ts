@@ -5,6 +5,7 @@ import { deleteBlobs } from "@/lib/storage";
 import { isUuid } from "@/server/domain/ids";
 import { getBlobFile, getBlobFileReferences } from "@/server/repos/blobFilesRepo";
 import { canAccessProjectDetail } from "@/server/services/projectService";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 // Namespace-ul upload-ului nu inlocuieste accesul curent la continutul deja persistat.
 // Fisierele noi (inca nereferite) sunt accesibile numai celui care le-a urcat.
@@ -33,7 +34,8 @@ export async function canUseBlobUrls(urls: string[], userId: string): Promise<bo
 export async function deleteStagingBlobs(urls: (string | null | undefined)[], userId: string) {
   const candidates = urls.filter((url): url is string => {
     if (!url || !isUsersBlobUrl(url, userId)) return false;
-    return new URL(url).pathname.startsWith(`/u/${userId}/details/`);
+    const path = new URL(url).pathname;
+    return path.startsWith(`/u/${userId}/details/`) || path.startsWith(`/u/${userId}/resources/`);
   });
   if (!candidates.length) return;
   // Best-effort, ca deleteBlobs: ruleaza dupa salvare, deci un esec aici nu trebuie sa para salvare esuata.
@@ -43,7 +45,7 @@ export async function deleteStagingBlobs(urls: (string | null | undefined)[], us
   } catch (err) {
     console.error("[blobFileService] verificare staging esuata, fisierul ramane", {
       count: candidates.length,
-      err: err instanceof Error ? err.message : String(err),
+      err: safeErrorMessage(err),
     });
     return;
   }

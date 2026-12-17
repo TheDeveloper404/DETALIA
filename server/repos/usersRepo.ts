@@ -4,7 +4,18 @@ import { and, desc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
-import { accounts, details, notifications, roles, sessions, userStatus, users } from "@/db/schema";
+import {
+  accounts,
+  details,
+  materialOffers,
+  notificationEmailDeliveries,
+  notifications,
+  roles,
+  sessions,
+  userStatus,
+  users,
+  verificationTokens,
+} from "@/db/schema";
 import type { ActivityEmailMode } from "@/server/domain/notification";
 
 import { verifiedCondition } from "@/server/repos/repoHelpers";
@@ -384,6 +395,29 @@ export async function anonymizeUserRow(userId: string, placeholderEmail: string)
 export async function deleteUserAuth(userId: string) {
   await db.delete(sessions).where(eq(sessions.userId, userId));
   await db.delete(accounts).where(eq(accounts.userId, userId));
+}
+
+// Emailul real, citit înainte de anonimizare (după, rândul are doar placeholder-ul).
+export async function getUserEmail(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.email ?? null;
+}
+
+// GDPR — urmele personale din afara rândului user: magic link-uri nefolosite (identifier = email),
+// emailurile de notificare programate (snapshot cu adresa) și ofertele de materiale (mesaj liber).
+// Fișierele ofertelor rămân sub retenția ADR-019; fără referință nu mai sunt servite de aplicație.
+export async function deleteUserPersonalTraces(userId: string, email: string | null) {
+  await db.batch([
+    db.delete(notificationEmailDeliveries).where(eq(notificationEmailDeliveries.recipientUserId, userId)),
+    db.delete(materialOffers).where(eq(materialOffers.supplierId, userId)), // cascade → material_offer_files
+    ...(email
+      ? [db.delete(verificationTokens).where(sql`lower(${verificationTokens.identifier}) = lower(${email})`)]
+      : []),
+  ]);
 }
 
 // Digest săptămânal — dezabonare din linkul semnat din email (fără sesiune). Idempotent.

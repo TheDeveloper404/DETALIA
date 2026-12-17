@@ -9,6 +9,7 @@ import { requireActiveUserId } from "@/lib/require-active-user";
 import { normalizeWebsite } from "@/lib/url";
 import { completeOnboarding } from "@/server/services/onboardingService";
 import { applyReferral } from "@/server/services/referralService";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 export type OnboardingState = { error: string | null };
 
@@ -117,7 +118,7 @@ export async function onboardingAction(
   } catch (err) {
     console.error("[onboardingAction] applyReferral eșuată (non-fatal)", {
       userId,
-      err: err instanceof Error ? err.message : String(err),
+      err: safeErrorMessage(err),
     });
   }
 

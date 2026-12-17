@@ -12,6 +12,7 @@ import { requireActiveUserId } from "@/lib/require-active-user";
 import { canUseBlobUrls, deleteStagingBlobs } from "@/server/services/blobFileService";
 import { type DetailResourceInput, isValidResourceType } from "@/server/domain/detail";
 import { createDetail, createDetailDraft } from "@/server/services/detailService";
+import { reprocessNewImageResources } from "@/server/services/resourceImageService";
 import { createAnnotation } from "@/server/services/sketchService";
 
 export type CreateDetailState = { error: string | null };
@@ -106,6 +107,11 @@ export async function createDetailAction(
     preserveOriginal: true,
   });
   if (!processed.ok) return { error: ERROR_MESSAGES.INVALID_TYPE };
+  const cleanResources = await reprocessNewImageResources(resources, userId);
+  if (!cleanResources.ok) {
+    await deleteBlobs([processed.url]);
+    return { error: ERROR_MESSAGES.INVALID_RESOURCE };
+  }
 
   const result = await createDetail({
     authorId: userId,
@@ -119,12 +125,12 @@ export async function createDetailAction(
     seismicTc,
     snowLoad,
     windLoad,
-    resources,
+    resources: cleanResources.resources,
     projectId,
   });
 
   if (!result.ok) {
-    await deleteBlobs([processed.url]);
+    await deleteBlobs([processed.url, ...cleanResources.created]);
     // Lipsa rolului declarat = îl trimitem la onboarding (nu e o eroare de formular).
     if (result.error === "NO_ROLE") {
       redirect("/onboarding");
@@ -132,7 +138,7 @@ export async function createDetailAction(
     return { error: ERROR_MESSAGES[result.error] ?? "Ceva n-a mers. Încearcă din nou." };
   }
 
-  await deleteStagingBlobs([imageUrl], userId);
+  await deleteStagingBlobs([imageUrl, ...cleanResources.staging], userId);
 
   // ADNOTAREA opțională a autorului peste propria imagine (desenată în formular). Detaliul e DEJA
   // publicat aici → o adnotare care eșuează NU trebuie să-l piardă: încercăm, și mergem mai departe
@@ -222,6 +228,11 @@ export async function saveNewDetailDraftAction(
     if (!processed.ok) return { error: ERROR_MESSAGES.INVALID_TYPE };
     imageUrl = processed.url;
   }
+  const cleanResources = await reprocessNewImageResources(resources, userId);
+  if (!cleanResources.ok) {
+    if (imageUrl) await deleteBlobs([imageUrl]);
+    return { error: ERROR_MESSAGES.INVALID_RESOURCE };
+  }
 
   const result = await createDetailDraft({
     authorId: userId,
@@ -235,15 +246,17 @@ export async function saveNewDetailDraftAction(
     seismicTc,
     snowLoad,
     windLoad,
-    resources,
+    resources: cleanResources.resources,
   });
 
   if (!result.ok) {
-    if (imageUrl) await deleteBlobs([imageUrl]);
+    const created = [...(imageUrl ? [imageUrl] : []), ...cleanResources.created];
+    if (created.length) await deleteBlobs(created);
     if (result.error === "NO_ROLE") redirect("/onboarding");
     return { error: ERROR_MESSAGES[result.error] ?? "Ceva n-a mers. Încearcă din nou." };
   }
 
-  if (rawImageUrl) await deleteStagingBlobs([rawImageUrl], userId);
+  const staging = [...(rawImageUrl ? [rawImageUrl] : []), ...cleanResources.staging];
+  if (staging.length) await deleteStagingBlobs(staging, userId);
   redirect(`/details/${result.detailId}/edit`);
 }

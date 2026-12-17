@@ -22,6 +22,7 @@ import { deleteSupplierOffer } from "@/server/repos/supplierOffersRepo";
 import { getNotificationActor } from "@/server/repos/usersRepo";
 import { canUseBlobUrls } from "@/server/services/blobFileService";
 import { notifyMaterialOfferEdited, notifyMaterialOfferSent } from "@/server/services/notificationService";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 type MaterialOfferError =
   | "NO_ROLE"
@@ -111,7 +112,7 @@ export async function sendOrUpdateMaterialOffer(input: {
     console.error("[materialOfferService] notificare eșuată (non-fatal)", {
       userId: input.userId,
       detailId: input.detailId,
-      err: err instanceof Error ? err.message : String(err),
+      err: safeErrorMessage(err),
     });
   }
 

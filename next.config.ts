@@ -1,6 +1,8 @@
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 
+import { ownPublicBlobHost } from "./lib/blob-store-host";
+
 // SEC-08 — Headere de securitate statice (aceleași pe toate rutele). CSP-ul NU mai e aici: are nonce per
 // request → e setat în `proxy.ts` (vezi `lib/csp.ts`). Restul headerelor nu depind de request, deci rămân aici.
 const securityHeaders = [
@@ -49,10 +51,12 @@ const nextConfig: NextConfig = {
   },
   images: {
     // Imaginile detaliilor / thumbnail-urile schițelor sunt servite din Vercel Blob (acces public).
+    // Doar store-ul nostru: un wildcard ar lăsa `/_next/image` să optimizeze (pe banii noștri) imagini
+    // din orice store Vercel Blob străin. Wildcard-ul rămâne doar în dev local fără token Blob.
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**.public.blob.vercel-storage.com",
+        hostname: ownPublicBlobHost() ?? "**.public.blob.vercel-storage.com",
       },
     ],
   },

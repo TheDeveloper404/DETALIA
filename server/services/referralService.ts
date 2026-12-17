@@ -11,6 +11,7 @@ import {
   setReferredByIfAbsent,
 } from "@/server/repos/usersRepo";
 import { notifyReferralJoined } from "@/server/services/notificationService";
+import { safeErrorMessage } from "@/lib/safe-error";
 
 const MAX_CODE_GENERATION_ATTEMPTS = 5;
 
@@ -68,7 +69,7 @@ export async function applyReferral(input: {
     } catch (err) {
       console.error("[referralService] notifyReferralJoined eșuată (non-fatal)", {
         newUserId: input.newUserId,
-        err: err instanceof Error ? err.message : String(err),
+        err: safeErrorMessage(err),
       });
     }
   }

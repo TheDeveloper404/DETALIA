@@ -74,7 +74,12 @@ const SketchCanvas = dynamic(
   { ssr: false, loading: () => <div className="flex-1 bg-muted/30" /> },
 );
 
-type FormState = { error: string | null; imageUrl?: string; sourceImageUrl?: string };
+type FormState = {
+  error: string | null;
+  imageUrl?: string;
+  sourceImageUrl?: string;
+  resourceUrls?: Record<string, string>;
+};
 const initialState: FormState = { error: null };
 
 export type CategoryOption = {
@@ -472,6 +477,15 @@ export function DetailForm({
       setImageChanged(false);
     }
   }, [draftState]);
+
+  // Ciorna salvată întoarce URL-urile curate ale resurselor IMAGE noi; staging-ul vechi a fost șters,
+  // deci următoarea salvare trebuie să trimită URL-ul nou. Ajustare în render (nu efect) la state nou.
+  const [appliedDraftState, setAppliedDraftState] = useState(draftState);
+  if (appliedDraftState !== draftState) {
+    setAppliedDraftState(draftState);
+    const map = draftState.resourceUrls;
+    if (map) setResources((rs) => rs.map((r) => (map[r.value] ? { ...r, value: map[r.value] } : r)));
+  }
 
   // La editare fără schimbare de imagine, trimitem URL-ul existent (deja procesat) → onSubmit trece
   // direct, fără re-upload. Îl punem în câmpul ascuns la montare.
