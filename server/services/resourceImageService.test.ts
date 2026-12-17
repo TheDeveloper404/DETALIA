@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const reprocessBlobImage = vi.fn();
 const getBlobFileReferences = vi.fn();
 const deleteBlobs = vi.fn();
+const canUseBlobUrls = vi.fn();
 
 vi.mock("@/lib/image-processing", () => ({ reprocessBlobImage }));
 vi.mock("@/server/repos/blobFilesRepo", () => ({ getBlobFileReferences }));
 vi.mock("@/lib/storage", () => ({ deleteBlobs }));
+vi.mock("@/server/services/blobFileService", () => ({ canUseBlobUrls }));
 vi.mock("@/lib/blob-url", () => ({
   isUsersBlobUrl: (url: string, userId: string) => url.includes(`/u/${userId}/`),
 }));
@@ -24,6 +26,7 @@ describe("reprocessNewImageResources", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getBlobFileReferences.mockResolvedValue([]);
+    canUseBlobUrls.mockResolvedValue(true);
     reprocessBlobImage.mockImplementation(async (url: string) => ({
       ok: true,
       url: url.replace("/resources/", "/resources-clean/"),
@@ -97,5 +100,19 @@ describe("reprocessNewImageResources", () => {
     expect(reprocessBlobImage).not.toHaveBeenCalled();
     expect(getBlobFileReferences).not.toHaveBeenCalled();
     expect(res.ok && res.resources[0].url).toBe(foreign);
+  });
+
+  // Vercel Security Review detalia/1: un membru scos din proiect nu poate obține o copie a unei imagini
+  // private dintr-un detaliu de proiect trimițând-o ca resursă.
+  it("fără acces curent la imagine nu copiază nimic și refuză salvarea", async () => {
+    canUseBlobUrls.mockResolvedValue(false);
+    getBlobFileReferences.mockResolvedValue([{ url: staging("proiect.jpg") }]);
+    const res = await reprocessNewImageResources(
+      [{ type: "IMAGE", url: staging("proiect.jpg") }],
+      USER,
+    );
+    expect(canUseBlobUrls).toHaveBeenCalledWith([staging("proiect.jpg")], USER);
+    expect(reprocessBlobImage).not.toHaveBeenCalled();
+    expect(res).toEqual({ ok: false });
   });
 });

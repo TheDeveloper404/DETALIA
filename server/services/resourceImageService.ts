@@ -3,6 +3,7 @@ import { reprocessBlobImage } from "@/lib/image-processing";
 import { deleteBlobs } from "@/lib/storage";
 import type { DetailResourceInput } from "@/server/domain/detail";
 import { getBlobFileReferences } from "@/server/repos/blobFilesRepo";
+import { canUseBlobUrls } from "@/server/services/blobFileService";
 
 // Copiile curate stau în folderul lor: calea spune dacă o imagine a trecut deja prin sharp.
 export const CLEAN_RESOURCE_FOLDER = "resources-clean";
@@ -32,6 +33,9 @@ export async function reprocessNewImageResources(
     )
     .map((r) => r.url as string);
   if (!candidates.length) return { ok: true, resources, created: [], staging: [] };
+  // Accesul curent se verifică ÎNAINTE de copiere: altfel un membru scos din proiect ar putea obține o
+  // copie curată (deci nereferită, acceptată mai departe) a unei imagini private din detaliul proiectului.
+  if (!(await canUseBlobUrls(candidates, userId))) return { ok: false };
 
   const saved = new Set((await getBlobFileReferences(candidates)).map((ref) => ref.url));
   const pending = new Set(candidates);
