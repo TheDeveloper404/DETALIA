@@ -103,7 +103,7 @@ implementări identice caracter cu caracter (QODO, 2026-08-11). Al treilea consu
 de materiale.
 
 **Divergență rămasă (de reconciliat, nu de rezolvat acum):** același `role="dialog"` + `aria-modal="true"`
-e încă reimplementat manual, cu markup diferit, în: `intro-splash.tsx`, `profile-view.tsx`,
+e încă reimplementat manual, cu markup diferit, în: `confirm-dialog.tsx`, `referral-link-card.tsx`, `profile-view.tsx`,
 `send-to-canvas-modal.tsx`, `app/(app)/details/[id]/comment-likers-modal.tsx`,
 `app/(app)/details/[id]/resource-image.tsx`, și lightbox-ul din
 `app/(app)/projects/[id]/content-grid.tsx` (`CanvasShareTile`) — familie structurală DIFERITĂ (un
@@ -147,7 +147,7 @@ liste mărginite realist, nu pentru mii de rânduri). Nu construi un alt „Vezi
 
 ## Primitive shadcn disponibile
 
-`components/ui/`: `button.tsx`, `card.tsx`, `input.tsx`, `label.tsx`, `skeleton.tsx`, `textarea.tsx`.
+`components/ui/`: `button.tsx`, `input.tsx`, `label.tsx`, `skeleton.tsx`, `textarea.tsx`.
 CTA cărămiziu aliniat cu landing-ul: `Button variant="technical" size="cta"` — colțuri 2 px,
 IBM Plex Mono 13 px majusculă, bordură/hover `--primary-button-border`; 38 px desktop, 44 px mobil.
 Folosit de Adaugă, Comentează, Schițează și Invită un prieten. Nu modifica varianta `default` global
