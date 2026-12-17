@@ -94,7 +94,7 @@ notification_type      : SKETCH_PROPOSED | SKETCH_DELETED | SUPPLIER_OFFERED | M
 | `parent_id` | uuid FK→categories.id | nullable (rădăcină); **index** |
 | `name` | text | not null |
 | `slug` | text | **UNIQUE** |
-| `position` | integer | default `0`; ordinea din document (`lista_categorii.md`) — NU alfabetic |
+| `position` | integer | default `0`; ordinea din documentul clientului `lista_categorii.md` (nu e în repo) — NU alfabetic |
 | `is_group` | boolean | default `false`; `true` = grupare neselectabilă (secțiuni de nivel 1 ȘI „capitole" cu sub-categorii, ex. „Instalații" — capitolul însuși nu e bifabil, doar copiii) |
 
 ### `details` («repository»)
@@ -309,6 +309,26 @@ tabel de conturi/parole), sesiune proprie (cookie dedicat), acces izolat la `/ad
 | `email` | text | **index** — identitatea = emailul din allowlist, nu un FK spre `users` |
 | `expires` | timestamptz | |
 | `created_at` | timestamptz | |
+
+**`admin_pending_sessions`** (sesiune intermediară după magic link, înainte de al doilea factor; `db/schema.ts`):
+| coloană | tip | note |
+|---|---|---|
+| `token` | text PK | hash SHA-256 al tokenului din cookie |
+| `email` | text | **index** |
+| `expires` | timestamptz | |
+| `attempts` | integer | default `0`; încercări greșite de cod pe această sesiune |
+| `totp_verified_at` | timestamptz | nullable; înrolarea TOTP confirmată pe această sesiune |
+| `created_at` | timestamptz | |
+
+**`admin_totp`** (al doilea factor al adminului; `db/schema.ts`):
+| coloană | tip | note |
+|---|---|---|
+| `email` | text PK | |
+| `secret_encrypted` | text | `iv:authTag:ciphertext` (hex), vezi `lib/admin-totp-crypto.ts` |
+| `enabled` | boolean | default `false`; `true` doar după un cod valid |
+| `backup_codes_hash` | text[] | hash SHA-256, coduri one-time |
+| `last_counter` | bigint | nullable; anti-replay (ultimul pas de timp acceptat) |
+| `created_at` / `updated_at` | timestamptz | |
 
 ### `platform_settings` (single-row — config global, administrat din `/admin-page`)
 | coloană | tip | note |

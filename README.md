@@ -121,8 +121,8 @@ npm install
 
 Copy the configuration template and fill in the values:
 
-```powershell
-Copy-Item .env.example .env.local
+```bash
+cp .env.example .env.local
 ```
 
 Minimum required variables:
@@ -178,8 +178,6 @@ npm run check:subqueries  # guard against correlated Drizzle subquery bugs (serv
 | [`docs/SCHEMA.md`](docs/SCHEMA.md) | Database model |
 | [`docs/SECURITATE.md`](docs/SECURITATE.md) | Security controls and audit |
 | [`docs/PLAN-TESTE.md`](docs/PLAN-TESTE.md) | Testing strategy and scenarios |
-| [`docs/QA_TEST_CASES.md`](docs/QA_TEST_CASES.md) | Functional test cases, per feature |
-| [`docs/MANUAL_UTILIZATOR.md`](docs/MANUAL_UTILIZATOR.md) | End-user manual |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Infrastructure, environments, backup/restore, release rules |
 | [`docs/CONFIDENTIALITATE-GDPR.md`](docs/CONFIDENTIALITATE-GDPR.md) | Privacy and GDPR requirements |
 | [`docs/INCIDENTS.md`](docs/INCIDENTS.md) | Real production incidents |
