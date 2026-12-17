@@ -16,6 +16,8 @@ const { reprocessNewImageResources } = await import("@/server/services/resourceI
 const USER = "11111111-1111-4111-8111-111111111111";
 const staging = (name: string) =>
   `https://s.private.blob.vercel-storage.com/u/${USER}/resources/${name}`;
+const clean = (name: string) =>
+  `https://s.private.blob.vercel-storage.com/u/${USER}/resources-clean/${name}`;
 
 // Regula (docs/SECURITATE.md, „Ce este solid"): „toate imaginile prin `sharp` (EXIF stripat)".
 describe("reprocessNewImageResources", () => {
@@ -24,38 +26,59 @@ describe("reprocessNewImageResources", () => {
     getBlobFileReferences.mockResolvedValue([]);
     reprocessBlobImage.mockImplementation(async (url: string) => ({
       ok: true,
-      url: url.replace("/resources/", "/resources/clean-"),
+      url: url.replace("/resources/", "/resources-clean/"),
     }));
   });
 
   it("reprocesează o imagine nouă și întoarce URL-ul curat + originalul ca staging", async () => {
     const res = await reprocessNewImageResources([{ type: "IMAGE", url: staging("a.jpg") }], USER);
-    expect(reprocessBlobImage).toHaveBeenCalledWith(staging("a.jpg"), "resources", USER, {
+    expect(reprocessBlobImage).toHaveBeenCalledWith(staging("a.jpg"), "resources-clean", USER, {
       preserveOriginal: true,
     });
     expect(res).toEqual({
       ok: true,
-      resources: [{ type: "IMAGE", url: staging("clean-a.jpg") }],
-      created: [staging("clean-a.jpg")],
+      resources: [{ type: "IMAGE", url: clean("a.jpg") }],
+      created: [clean("a.jpg")],
       staging: [staging("a.jpg")],
     });
   });
 
-  it("lasă neatinse PDF/CAD/LINK și imaginile deja salvate în DB", async () => {
-    getBlobFileReferences.mockResolvedValue([{ url: staging("old.jpg") }]);
+  it("lasă neatinse PDF/CAD/LINK și imaginile deja curățate", async () => {
     const input = [
       { type: "PDF" as const, url: staging("doc.pdf") },
       { type: "LINK" as const, url: "https://example.com/normativ" },
-      { type: "IMAGE" as const, url: staging("old.jpg") },
+      { type: "IMAGE" as const, url: clean("done.jpg") },
     ];
     const res = await reprocessNewImageResources(input, USER);
     expect(reprocessBlobImage).not.toHaveBeenCalled();
     expect(res).toEqual({ ok: true, resources: input, created: [], staging: [] });
   });
 
+  it("curăță și o imagine veche, salvată înainte de fix (Greptile P1)", async () => {
+    getBlobFileReferences.mockResolvedValue([{ url: staging("old.jpg") }]);
+    const res = await reprocessNewImageResources(
+      [{ type: "IMAGE", url: staging("old.jpg") }],
+      USER,
+    );
+    expect(res).toEqual({
+      ok: true,
+      resources: [{ type: "IMAGE", url: clean("old.jpg") }],
+      created: [clean("old.jpg")],
+      staging: [staging("old.jpg")],
+    });
+  });
+
+  it("o imagine veche care nu se poate citi rămâne neschimbată, fără să blocheze salvarea", async () => {
+    getBlobFileReferences.mockResolvedValue([{ url: staging("old.jpg") }]);
+    reprocessBlobImage.mockResolvedValueOnce({ ok: false });
+    const input = [{ type: "IMAGE" as const, url: staging("old.jpg") }];
+    const res = await reprocessNewImageResources(input, USER);
+    expect(res).toEqual({ ok: true, resources: input, created: [], staging: [] });
+  });
+
   it("la o imagine invalidă întoarce eroare și șterge copiile deja create", async () => {
     reprocessBlobImage
-      .mockResolvedValueOnce({ ok: true, url: staging("clean-a.jpg") })
+      .mockResolvedValueOnce({ ok: true, url: clean("a.jpg") })
       .mockResolvedValueOnce({ ok: false });
     const res = await reprocessNewImageResources(
       [
@@ -65,7 +88,7 @@ describe("reprocessNewImageResources", () => {
       USER,
     );
     expect(res).toEqual({ ok: false });
-    expect(deleteBlobs).toHaveBeenCalledWith([staging("clean-a.jpg")]);
+    expect(deleteBlobs).toHaveBeenCalledWith([clean("a.jpg")]);
   });
 
   it("nu atinge URL-uri IMAGE ale altui user (le validează serviciul de detaliu)", async () => {
