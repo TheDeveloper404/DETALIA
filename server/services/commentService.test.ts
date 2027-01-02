@@ -1,5 +1,5 @@
-vi.mock("@/server/services/notificationService", () => ({ notifyCommentAdded: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/server/services/notificationService", () => ({ notifyCommentAdded: vi.fn() }));
 
 vi.mock("@/server/repos/commentsRepo", () => ({
   getCommentTarget: vi.fn(),

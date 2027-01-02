@@ -383,7 +383,7 @@ it.each([[false,"draft"],[true,"draft"],[false,"publish"],[true,"publish"]] as c
   const exportThumbnail=vi.fn(async()=>new Blob(["new-drawing"],{type:"image/png"}));
   canvas.props.ref!.current={exportThumbnail};
   hooks.draftResult={error:null,imageUrl:"processed",sourceImageUrl:"staging"};
-  if(!pending) tree=render();
+  if(!pending) render();
   expect(canvas.props.onChange).toBeTypeOf("function");
   canvas.props.onChange!([{kind:"free",points:[[0,0],[1,1]],color:"red",size:1}]);
   tree=render();

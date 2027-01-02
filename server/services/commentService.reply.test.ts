@@ -1,5 +1,5 @@
-vi.mock("@/server/services/notificationService", () => ({ notifyCommentAdded: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/server/services/notificationService", () => ({ notifyCommentAdded: vi.fn() }));
 
 // Reply stil LinkedIn — fir aplatizat: `parentCommentId` din DB = MEREU rădăcina firului, iar
 // `replyToCommentId` = comentariul concret la care s-a apăsat „Răspunde" (null dacă e chiar rădăcina).
